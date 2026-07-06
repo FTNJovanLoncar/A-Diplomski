@@ -1,7 +1,38 @@
 import axios from "axios";
 
 
+const buttonStyle = {
+  padding: "10px 16px",
+  border: "none",
+  borderRadius: "10px",
+  background: "#2563eb",
+  color: "white",
+  fontWeight: "600",
+  cursor: "pointer",
+  boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
+  transition: "all 0.2s ease",
+  fontSize: "14px"
+};
 
+const dangerButton = {
+  ...buttonStyle,
+  background: "#dc2626"
+};
+
+const successButton = {
+  ...buttonStyle,
+  background: "#16a34a"
+};
+
+const warningButton = {
+  ...buttonStyle,
+  background: "#f59e0b"
+};
+
+const secondaryButton = {
+  ...buttonStyle,
+  background: "#64748b"
+};
 
 
 export default function ControlPanel({
@@ -32,90 +63,131 @@ export default function ControlPanel({
       style={{
         position: "absolute",
         zIndex: 1000,
-        top: 10,
+        top: 15,
         left: 50,
         display: "flex",
-        flexDirection: "row",
-        gap: "8px"
+        flexWrap: "wrap",
+        gap: "10px",
+        padding: "12px",
+        background: "rgba(255,255,255,0.95)",
+        borderRadius: "12px",
+        boxShadow: "0 4px 15px rgba(0,0,0,0.15)",
+        maxWidth: "1400px"
       }}
     >
 
 
-      <button onClick={reloadBuildings}>
+      <button style={buttonStyle} onClick={reloadBuildings}>
         Učitaj zgrade
       </button>
 
-      {/* SUBSTATIONS */}
-      <button onClick={generateSubstations}>
+      <button style={buttonStyle} onClick={generateSubstations}>
         Generiši trafostanice
       </button>
 
-      {/* NETWORK */}
-      <button onClick={() => generateNetwork("automatic")}>
+      <button
+        style={successButton}
+        onClick={() => generateNetwork("automatic")}
+      >
         AUTO mreža
       </button>
 
-      <button onClick={() => generateNetwork("manual")}>
+      <button
+        style={secondaryButton}
+        onClick={() => generateNetwork("manual")}
+      >
         MANUAL mreža
       </button>
 
-      {/* MANUAL MODE */}
       <button
         onClick={() => setManualMode(!manualMode)}
         style={{
-          background: manualMode ? "lightgreen" : "white"
+          ...buttonStyle,
+          background: manualMode ? "#22c55e" : "#6b7280"
         }}
       >
         {manualMode ? "Manual ON" : "Dodaj TS ručno"}
       </button>
 
-
-
-      {/* NETWORK EVENTS */}
-      <button onClick={toggleOutage} style={{ background: "#ffb3b3" }}>
+      <button
+        style={dangerButton}
+        onClick={toggleOutage}
+      >
         Simuliraj kvar TS
       </button>
 
-      <button onClick={restoreSubstations} style={{ background: "#b3ffb3" }}>
+      <button
+        style={successButton}
+        onClick={restoreSubstations}
+      >
         Vrati sve TS
       </button>
 
-      <button onClick={increaseLoad} style={{ background: "#ffe599" }}>
+      <button
+        style={warningButton}
+        onClick={increaseLoad}
+      >
         Povećaj load
       </button>
 
-      <button onClick={resetLoad} style={{ background: "#d9ead3" }}>
+      <button
+        style={successButton}
+        onClick={resetLoad}
+      >
         Reset load
       </button>
 
-      {/* ANALYSIS */}
-      <button onClick={analyzeDFS}>
+      <button
+        style={secondaryButton}
+        onClick={analyzeDFS}
+      >
         DFS analiza
       </button>
 
-      <button onClick={runBFS}>
+      <button
+        style={secondaryButton}
+        onClick={runBFS}
+      >
         BFS analiza
       </button>
 
-      <button onClick={runMST}>
+      <button
+        style={secondaryButton}
+        onClick={runMST}
+      >
         MST analiza
       </button>
 
-      {/* COMPARE */}
-      <button onClick={compareNetworks}>
+      <button
+        style={buttonStyle}
+        onClick={compareNetworks}
+      >
         Uporedi mreže
       </button>
 
       <button
-      onClick={() =>
-        window.open(
-          "http://127.0.0.1:8000/export-report",
-          "_blank"
-        )
-      }
-    >
-      Export PDF
-    </button>
+        style={successButton}
+        onClick={() =>
+          window.open(
+            "http://127.0.0.1:8000/export-report",
+            "_blank"
+          )
+        }
+      >
+        Export PDF
+      </button>
+
+      <button
+        style={successButton}
+        onClick={() =>
+          window.open(
+            "http://127.0.0.1:8000/export-network-failure-report",
+            "_blank"
+          )
+        }
+      >
+        Export CSV kvara
+      </button>
 
 
     </div>

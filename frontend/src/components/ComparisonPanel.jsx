@@ -42,7 +42,7 @@ export default function ComparisonPanel({ comparison }) {
           <tr>
             <td>Max load</td>
             <td>{comparison.automatic.max_load_kw} kW</td>
-            <td>{comparison.manual.max_load_kw} kW</td>
+            <td>{comparison.manual.max_load_kw.toFixed(3)} kW</td>
           </tr>
         </tbody>
       </table>

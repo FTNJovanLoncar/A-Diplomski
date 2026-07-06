@@ -15,6 +15,20 @@ from collections import deque
 from datetime import datetime
 
 
+import os
+
+BASE_DIR = os.path.dirname(__file__)
+
+before_png = os.path.join(BASE_DIR, "network_before_failure.png")
+after_png = os.path.join(BASE_DIR, "network_after_failure.png")
+pdf_file = os.path.join(BASE_DIR, "network_failure_report.pdf")
+csv_file = os.path.join(BASE_DIR, "network_failure_report.csv")
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import csv
+
 from fastapi.responses import FileResponse
 from reportlab.lib import colors
 
@@ -24,7 +38,8 @@ from reportlab.platypus import (
     Spacer,
     Table,
     TableStyle,
-    PageBreak
+    PageBreak,
+    Image
 )
 
 from reportlab.lib.styles import (
@@ -1843,3 +1858,390 @@ def export_report():
         media_type="application/pdf",
         filename="network_report.pdf"
     )
+
+
+##---------------------------------------------------------------------
+
+@app.get("/export-network-failure-report")
+def export_network_failure_report():
+
+    
+
+    if network_graph.number_of_nodes() == 0:
+        return {
+            "error": "Mreža nije generisana"
+        }
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    before_png = f"network_before_failure_{timestamp}.png"
+    after_png = f"network_after_failure_{timestamp}.png"
+    pdf_file = f"network_failure_report_{timestamp}.pdf"
+    csv_file = f"network_failure_report_{timestamp}.csv"
+    # ==========================
+    # STANJE PRE KVARA
+    # ==========================
+
+    before_nodes = network_graph.number_of_nodes()
+
+    before_edges = network_graph.number_of_edges()
+
+    before_components = (
+        nx.number_connected_components(
+            network_graph
+        )
+    )
+
+    before_connected = (
+        nx.is_connected(network_graph)
+        if before_nodes > 1
+        else True
+    )
+
+    # ==========================
+    # PRONAĐI TS SA
+    # NAJVEĆIM OPTEREĆENJEM
+    # ==========================
+
+    if len(automatic_substations) == 0:
+        return {
+            "error": "Nema trafostanica"
+        }
+
+    failed_station = max(
+        automatic_substations,
+        key=lambda s:
+        s["current_load_kw"]
+    )
+
+    failed_node = (
+        f"TS_{failed_station['id']}"
+    )
+
+    # ==========================
+    # KOPIJA GRAFA
+    # ==========================
+
+    failed_graph = (
+        network_graph.copy()
+    )
+
+    if failed_graph.has_node(
+        failed_node
+    ):
+        failed_graph.remove_node(
+            failed_node
+        )
+
+    # ==========================
+    # STANJE POSLE KVARA
+    # ==========================
+
+    after_nodes = (
+        failed_graph.number_of_nodes()
+    )
+
+    after_edges = (
+        failed_graph.number_of_edges()
+    )
+
+    after_components = (
+        nx.number_connected_components(
+            failed_graph
+        )
+        if after_nodes > 0
+        else 0
+    )
+
+    after_connected = (
+        nx.is_connected(
+            failed_graph
+        )
+        if after_nodes > 1
+        else True
+    )
+
+    # ==========================
+    # CSV EXPORT
+    # ==========================
+
+    csv_file = (
+        "network_failure_report.csv"
+    )
+
+    with open(
+        csv_file,
+        "w",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        writer = csv.writer(
+            file,
+            delimiter=";"
+        )
+
+        writer.writerow([
+            "Stanje",
+            "Broj cvorova",
+            "Broj grana",
+            "Komponente",
+            "Povezana mreza"
+        ])
+
+        writer.writerow([
+            "Pre kvara",
+            before_nodes,
+            before_edges,
+            before_components,
+            before_connected
+        ])
+
+        writer.writerow([
+            "Posle kvara",
+            after_nodes,
+            after_edges,
+            after_components,
+            after_connected
+        ])
+
+    # ==========================
+    # GRAFIK PRE KVARA
+    # ==========================
+
+    plt.figure(figsize=(8, 6))
+
+    # nodes
+    building_nodes = [n for n in network_graph.nodes if n.startswith("B_")]
+    substation_nodes = [n for n in network_graph.nodes if n.startswith("TS_")]
+
+    # edges
+    b_ts_edges = []
+    ts_ts_edges = []
+
+    for u, v, d in network_graph.edges(data=True):
+
+        if u.startswith("B_") or v.startswith("B_"):
+            b_ts_edges.append((u, v))
+        else:
+            ts_ts_edges.append((u, v))
+
+    pos = nx.spring_layout(network_graph, seed=42)
+
+    # ZGRADE - PLAVE
+    nx.draw_networkx_nodes(
+        network_graph,
+        pos,
+        nodelist=building_nodes,
+        node_color="blue",
+        node_size=30
+    )
+
+    # TRAFOSTANICE - ZELENE
+    nx.draw_networkx_nodes(
+        network_graph,
+        pos,
+        nodelist=substation_nodes,
+        node_color="green",
+        node_size=80
+    )
+
+    # VEZE B - TS (CRNE)
+    nx.draw_networkx_edges(
+        network_graph,
+        pos,
+        edgelist=b_ts_edges,
+        edge_color="black",
+        width=1
+    )
+
+    # VEZE TS - TS (PLAVE)
+    nx.draw_networkx_edges(
+        network_graph,
+        pos,
+        edgelist=ts_ts_edges,
+        edge_color="blue",
+        width=2
+    )
+
+    plt.title("Mreza pre ispada trafostanice")
+    plt.axis("off")
+
+    plt.savefig(before_png, bbox_inches="tight")
+    plt.close()
+
+    # ==========================
+    # GRAFIK POSLE KVARA
+    # ==========================
+
+    plt.figure(figsize=(8, 6))
+
+    building_nodes = [n for n in failed_graph.nodes if n.startswith("B_")]
+    substation_nodes = [n for n in failed_graph.nodes if n.startswith("TS_")]
+
+    b_ts_edges = []
+    ts_ts_edges = []
+
+    for u, v, d in failed_graph.edges(data=True):
+
+        if u.startswith("B_") or v.startswith("B_"):
+            b_ts_edges.append((u, v))
+        else:
+            ts_ts_edges.append((u, v))
+
+    pos = nx.spring_layout(failed_graph, seed=42)
+
+    nx.draw_networkx_nodes(
+        failed_graph,
+        pos,
+        nodelist=building_nodes,
+        node_color="blue",
+        node_size=30
+    )
+
+    nx.draw_networkx_nodes(
+        failed_graph,
+        pos,
+        nodelist=substation_nodes,
+        node_color="green",
+        node_size=80
+    )
+
+    nx.draw_networkx_edges(
+        failed_graph,
+        pos,
+        edgelist=b_ts_edges,
+        edge_color="black",
+        width=1
+    )
+
+    nx.draw_networkx_edges(
+        failed_graph,
+        pos,
+        edgelist=ts_ts_edges,
+        edge_color="blue",
+        width=2
+    )
+
+    plt.title(f"Mreza posle ispada TS {failed_station['id']}")
+    plt.axis("off")
+
+    plt.savefig(after_png, bbox_inches="tight")
+    plt.close()
+
+    # ==========================
+    # PDF EXPORT
+    # ==========================
+
+    pdf_file = "network_failure_report.pdf"
+
+    doc = SimpleDocTemplate(pdf_file)
+
+    styles = getSampleStyleSheet()
+
+    title = styles["Title"]
+    h1 = styles["Heading1"]
+    normal = styles["Normal"]
+
+    elements = []
+
+    # HEADER
+    elements.append(
+        Paragraph("Network Failure Analysis Report", title)
+    )
+
+    elements.append(
+        Paragraph(
+            f"Failed Substation TS {failed_station['id']}",
+            h1
+        )
+    )
+
+    elements.append(Spacer(1, 10))
+
+    # ==========================
+    # SUMMARY TABLE
+    # ==========================
+
+    summary_data = [
+        ["Metric", "Before", "After"],
+        ["Nodes", before_nodes, after_nodes],
+        ["Edges", before_edges, after_edges],
+        ["Components", before_components, after_components],
+        ["Connected", str(before_connected), str(after_connected)]
+    ]
+
+    summary_table = Table(summary_data, colWidths=[180, 120, 120])
+
+    summary_table.setStyle(TableStyle([
+        ("BACKGROUND", (0,0), (-1,0), colors.lightgrey),
+        ("GRID", (0,0), (-1,-1), 1, colors.black),
+        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
+        ("FONTSIZE", (0,0), (-1,-1), 9),
+    ]))
+
+    elements.append(summary_table)
+
+    elements.append(Spacer(1, 20))
+
+    # ==========================
+    # BEFORE GRAPH
+    # ==========================
+
+    elements.append(
+        Paragraph("Network Before Failure", h1)
+    )
+
+    elements.append(
+        Image(before_png, width=400, height=300)
+    )
+
+    elements.append(Spacer(1, 20))
+
+    # ==========================
+    # AFTER GRAPH
+    # ==========================
+
+    elements.append(
+        Paragraph("Network After Failure", h1)
+    )
+
+    elements.append(
+        Image(after_png, width=400, height=300)
+    )
+
+    elements.append(Spacer(1, 20))
+
+    # ==========================
+    # CONCLUSION
+    # ==========================
+
+    if after_connected:
+
+        conclusion = "Network remains connected after failure."
+
+    else:
+
+        conclusion = (
+            f"Failure of TS {failed_station['id']} "
+            f"increased fragmentation from {before_components} "
+            f"to {after_components} components."
+        )
+
+    elements.append(
+        Paragraph(conclusion, normal)
+    )
+
+    # BUILD PDF
+    doc.build(elements)
+
+    return {
+    "csv_file": csv_file,
+    "pdf_file": pdf_file,
+    "before_graph": before_png,
+    "after_graph": after_png,
+    "failed_substation": failed_station["id"],
+    "before_connected": before_connected,
+    "after_connected": after_connected,
+    "before_components": before_components,
+    "after_components": after_components
+}
